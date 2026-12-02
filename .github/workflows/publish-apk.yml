@@ -1,0 +1,51 @@
+name: Build and publish Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout distribution repository
+        uses: actions/checkout@v4
+
+      - name: Checkout application source
+        uses: actions/checkout@v4
+        with:
+          repository: drfaustus88/gold-trading-app
+          ref: feature/android-monitor-v1
+          path: source
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        working-directory: source/android
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" \
+            "source/android/app/build/outputs/apk/debug/app-debug.apk#GoldTradingMonitor.apk" \
+            --repo "${{ github.repository }}" \
+            --title "Gold Trading Monitor $TAG" \
+            --notes "Automated Android debug APK build from drfaustus88/gold-trading-app@feature/android-monitor-v1. This build is read-only; order execution is disabled."
